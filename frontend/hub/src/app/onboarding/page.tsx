@@ -158,6 +158,20 @@ function OnboardingContent() {
     const token = localStorage.getItem("token");
     const callbackUrl = `${window.location.origin}/payment/callback`;
 
+    // Get user email from token
+    let userEmail = "";
+    if (token) {
+      try {
+        const meRes = await fetch(`${API}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          userEmail = meData.email || "";
+        }
+      } catch {}
+    }
+
     try {
       const res = await fetch(`${API}/billing/initialize`, {
         method: "POST",
@@ -166,7 +180,7 @@ function OnboardingContent() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          email: "",
+          email: userEmail,
           tier,
           callbackUrl,
         }),
