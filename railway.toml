@@ -10,7 +10,7 @@
       startCommand = "npm run start:prod"
       dockerfile = "./Dockerfile"
     }
-    healthcheckPath = "/auth/login"
+    healthcheckPath = "/health"
 
   [services.frontend]
     source = "./frontend/hub"
