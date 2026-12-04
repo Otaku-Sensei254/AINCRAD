@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 
+const API = "/api";
+
 function SuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,7 +32,7 @@ function SuccessContent() {
     try {
       const token = localStorage.getItem("token") || sessionStorage.getItem("token");
       if (token) {
-        fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/auth/me`, {
+        fetch(`${API}/auth/me`, {
           headers: { Authorization: `Bearer ${token}` },
         })
           .then((r) => (r.ok ? r.json() : null))

@@ -34,4 +34,12 @@ export class ApplicationsService {
   async remove(id: string) {
     return this.prisma.application.delete({ where: { id } });
   }
+
+  async start(id: string) {
+    return this.prisma.application.update({ where: { id }, data: { paused: false } });
+  }
+
+  async stop(id: string) {
+    return this.prisma.application.update({ where: { id }, data: { paused: true } });
+  }
 }

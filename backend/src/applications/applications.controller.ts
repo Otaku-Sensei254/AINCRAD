@@ -12,4 +12,6 @@ export class ApplicationsController {
   @Post() create(@Query("organizationId") orgId: string, @Body() body: any) { return this.svc.create(orgId, body); }
   @Put(":id") update(@Param("id") id: string, @Body() body: any) { return this.svc.update(id, body); }
   @Delete(":id") remove(@Param("id") id: string) { return this.svc.remove(id); }
+  @Post(":id/start") start(@Param("id") id: string) { return this.svc.start(id); }
+  @Post(":id/stop") stop(@Param("id") id: string) { return this.svc.stop(id); }
 }

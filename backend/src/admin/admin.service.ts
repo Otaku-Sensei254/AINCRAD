@@ -9,4 +9,7 @@ export class AdminService {
   }
   async listBroadcasts() { return this.prisma.broadcast.findMany({ orderBy: { createdAt: "desc" } }); }
   listAllOrgs() { return this.prisma.organization.findMany({ include: { projects: true } }); }
+  async deleteOrg(id: string) {
+    return this.prisma.organization.delete({ where: { id } });
+  }
 }

@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API = "/api";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface UserProfile {
@@ -424,7 +424,7 @@ export default function ProfilePage() {
                         key={t}
                         onClick={async () => {
                           const token = localStorage.getItem("token");
-                          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/billing/initialize`, {
+                          const res = await fetch(`${API}/billing/initialize`, {
                             method: "POST",
                             headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                             body: JSON.stringify({ email: user.email, tier: t, callbackUrl: window.location.origin + "/payment/callback" }),

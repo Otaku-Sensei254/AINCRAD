@@ -4,6 +4,8 @@ import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 
+const API = "/api";
+
 function CallbackInner() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -22,7 +24,7 @@ function CallbackInner() {
     setStatusText("VERIFYING CRYPTOGRAPHIC HMAC SIGNATURE...");
 
     const timer = setTimeout(() => {
-      fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/billing/verify/${ref}`, {
+      fetch(`${API}/billing/verify/${ref}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((r) => (r.ok ? r.json() : null))

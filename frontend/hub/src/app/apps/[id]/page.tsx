@@ -12,6 +12,8 @@ import {
   CartesianGrid,
 } from "recharts";
 
+const API = "/api";
+
 // ─── Status Definitions (Black, White, Blue & Red Palette) ───────────────────
 const STATUS_CONFIG = {
   healthy: {
@@ -79,16 +81,16 @@ function AppDetailContent() {
       const appRes = await (async () => {
         const token = localStorage.getItem("token");
         if (token) {
-          try {
-            const orgs = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/organizations`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : []);
-            for (const o of (orgs || [])) {
-              const apps = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/applications?organizationId=${o.id}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : []);
-              const found = (apps || []).find((a: any) => a.id === id);
-              if (found) return found;
-            }
-            const r = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"}/applications/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-            if (r.ok) return r.json();
-          } catch {}
+      try {
+        const orgs = await fetch(`${API}/organizations`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : []);
+        for (const o of (orgs || [])) {
+          const apps = await fetch(`${API}/applications?organizationId=${o.id}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.ok ? r.json() : []);
+          const found = (apps || []).find((a: any) => a.id === id);
+          if (found) return found;
+        }
+        const r = await fetch(`${API}/applications/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (r.ok) return r.json();
+      } catch {}
         }
         const r = await fetch(`/api/apps/${id}`);
         return r.ok ? r.json() : null;

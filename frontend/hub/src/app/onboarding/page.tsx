@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API = "/api";
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // ─── SVG Icons ──────────────────────────────────────────────────────────────
 function IconBuilding() {
@@ -53,8 +54,17 @@ function IconArrowRight() {
   );
 }
 
-export default function OnboardingPage() {
+function IconSkip() {
+  return (
+    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+    </svg>
+  );
+}
+
+function OnboardingContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   // Authentication check
   useEffect(() => {
@@ -68,6 +78,7 @@ export default function OnboardingPage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [initiatingPayment, setInitiatingPayment] = useState(false);
 
   // Step 1: Citadel Sector (Organization)
   const [orgName, setOrgName] = useState("");
@@ -91,7 +102,7 @@ export default function OnboardingPage() {
   // Step 2: First Telemetry Target
   const [appName, setAppName] = useState("Aincrad Core Gateway");
   const [appType, setAppType] = useState<"WEB" | "API" | "GATEWAY" | "MICROSERVICE" | "WORKER" | "DATABASE">("API");
-  const [appUrl, setAppUrl] = useState("http://localhost:4000");
+  const [appUrl, setAppUrl] = useState(BACKEND_URL);
   const [healthPath, setHealthPath] = useState("/auth/me");
 
   // Step 3: Tripwire & Anomaly Configuration
@@ -111,7 +122,7 @@ export default function OnboardingPage() {
     if (preset === "dev-backend") {
       setAppName("AINCRAD Backend API");
       setAppType("API");
-      setAppUrl("http://localhost:4000");
+      setAppUrl(BACKEND_URL);
       setHealthPath("/auth/me");
     } else if (preset === "frontend-hub") {
       setAppName("AINCRAD Hub Console");
@@ -140,6 +151,43 @@ export default function OnboardingPage() {
     }
   };
 
+  // Initiate payment for PRO/TEAM tiers
+  const initiatePayment = async (tier: "PRO" | "TEAM") => {
+    setInitiatingPayment(true);
+    setError("");
+    const token = localStorage.getItem("token");
+    const callbackUrl = `${window.location.origin}/payment/callback`;
+
+    try {
+      const res = await fetch(`${API}/billing/initialize`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          email: "",
+          tier,
+          callbackUrl,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to initiate payment");
+      }
+
+      if (data.authorization_url) {
+        window.location.href = data.authorization_url;
+      } else {
+        throw new Error("No authorization URL returned");
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to initiate payment gateway");
+      setInitiatingPayment(false);
+    }
+  };
+
   // Step Navigation Handlers
   const handleNextStep = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -147,6 +195,12 @@ export default function OnboardingPage() {
 
     if (step === 1 && !orgName.trim()) {
       setError("Please designate a callsign or name for your Citadel Sector.");
+      return;
+    }
+
+    // If PRO or TEAM tier selected, initiate payment instead of proceeding
+    if (step === 1 && (pricingTier === "PRO" || pricingTier === "TEAM")) {
+      initiatePayment(pricingTier);
       return;
     }
 
@@ -162,6 +216,11 @@ export default function OnboardingPage() {
     }
 
     setStep((prev) => (prev + 1) as any);
+  };
+
+  // Skip Step 2 (Telemetry Target) - go directly to Tripwires
+  const handleSkipStep2 = () => {
+    setStep(3);
   };
 
   // Final Submission: Persist Org & Application to Backend
@@ -194,39 +253,41 @@ export default function OnboardingPage() {
         }
       }
 
-      // 2. Register initial application
-      const appPayload = {
-        name: appName.trim(),
-        type: appType.toLowerCase(),
-        url: appUrl.trim(),
-        healthPath: healthPath.trim(),
-      };
+      // 2. Register initial application (only if not skipped)
+      if (step > 2) {
+        const appPayload = {
+          name: appName.trim(),
+          type: appType.toLowerCase(),
+          url: appUrl.trim(),
+          healthPath: healthPath.trim(),
+        };
 
-      if (token && createdOrgId) {
-        try {
-          await fetch(`${API}/applications?organizationId=${createdOrgId}`, {
+        if (token && createdOrgId) {
+          try {
+            await fetch(`${API}/applications?organizationId=${createdOrgId}`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                name: appName.trim(),
+                type: appType,
+                url: appUrl.trim(),
+                healthPath: healthPath.trim(),
+              }),
+            });
+          } catch (appErr) {
+            console.warn("Could not link application to organization in backend:", appErr);
+          }
+        } else {
+          // Fallback to internal hub API
+          await fetch("/api/apps", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              name: appName.trim(),
-              type: appType,
-              url: appUrl.trim(),
-              healthPath: healthPath.trim(),
-            }),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(appPayload),
           });
-        } catch (appErr) {
-          console.warn("Could not link application to organization in backend:", appErr);
         }
-      } else {
-        // Fallback to internal hub API
-        await fetch("/api/apps", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(appPayload),
-        });
       }
 
       // 3. Complete onboarding and route to Console
@@ -437,6 +498,14 @@ export default function OnboardingPage() {
                       </div>
                     )}
                   </div>
+
+                  {/* Tier upgrade notice */}
+                  {(pricingTier === "PRO" || pricingTier === "TEAM") && (
+                    <div className="mt-3 p-3 rounded-xl bg-blue-950/40 border border-blue-600/50 text-blue-300 text-xs font-mono flex items-start gap-2">
+                      <IconZap />
+                      <span>Selecting {pricingTier} will redirect to Paystack checkout after proceeding. Your organization will be created upon successful payment verification.</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Preset Chips */}
@@ -485,10 +554,20 @@ export default function OnboardingPage() {
               <div className="pt-4 flex items-center justify-end">
                 <button
                   type="submit"
-                  className="px-6 py-3 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs font-mono rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.35)] transition-all flex items-center gap-2 uppercase tracking-wider"
+                  disabled={initiatingPayment}
+                  className="px-6 py-3 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs font-mono rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.35)] transition-all flex items-center gap-2 uppercase tracking-wider disabled:opacity-50"
                 >
-                  <span>Proceed to Telemetry Target</span>
-                  <IconArrowRight />
+                  {initiatingPayment ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>REDIRECTING TO PAYSTACK GATEWAY...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Proceed to Telemetry Target</span>
+                      <IconArrowRight />
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -585,9 +664,12 @@ export default function OnboardingPage() {
                     required
                     value={appUrl}
                     onChange={(e) => setAppUrl(e.target.value)}
-                    placeholder="http://localhost:4000"
+                    placeholder={BACKEND_URL}
                     className="w-full bg-black/60 border border-zinc-800 focus:border-red-500 focus:ring-1 focus:ring-red-500/40 text-white rounded-xl px-4 py-2.5 text-xs font-mono placeholder:text-zinc-600 transition-all outline-none"
                   />
+                  <p className="text-[10px] text-zinc-500 mt-1">
+                    Dev: {BACKEND_URL} | Prod: use your deployed API URL
+                  </p>
                 </div>
 
                 <div>
@@ -614,13 +696,23 @@ export default function OnboardingPage() {
                 >
                   ← Back
                 </button>
-                <button
-                  type="submit"
-                  className="px-6 py-3 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs font-mono rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.35)] transition-all flex items-center gap-2 uppercase tracking-wider"
-                >
-                  <span>Configure Tripwires</span>
-                  <IconArrowRight />
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleSkipStep2}
+                    className="px-4 py-2.5 text-xs font-mono text-zinc-400 hover:text-zinc-200 bg-zinc-900/60 border border-zinc-800 rounded-xl transition-colors flex items-center gap-1.5"
+                  >
+                    <IconSkip />
+                    <span>Skip App Setup</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-3 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs font-mono rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.35)] transition-all flex items-center gap-2 uppercase tracking-wider"
+                  >
+                    <span>Configure Tripwires</span>
+                    <IconArrowRight />
+                  </button>
+                </div>
               </div>
             </form>
           )}
@@ -868,5 +960,17 @@ export default function OnboardingPage() {
         </span>
       </footer>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#030614] flex items-center justify-center text-zinc-400 font-mono text-xs">
+        INITIALIZING OPERATOR ONBOARDING SEQUENCE...
+      </div>
+    }>
+      <OnboardingContent />
+    </Suspense>
   );
 }

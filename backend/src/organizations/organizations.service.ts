@@ -14,4 +14,7 @@ export class OrganizationsService {
     if (tier) this.prisma.user.update({ where: { id: userId }, data: { tier } }).catch(() => {});
     return this.prisma.organization.create({ data: { name, memberships: { create: { userId, role: "owner" } } } });
   }
+  async delete(id: string) {
+    return this.prisma.organization.delete({ where: { id } });
+  }
 }

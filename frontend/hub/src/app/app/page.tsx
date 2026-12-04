@@ -494,7 +494,7 @@ export default function Home() {
     logPath: "",
   });
 
-  const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+  const API = "/api";
 
   const loadApps = useCallback(async () => {
     const token = localStorage.getItem("token");
