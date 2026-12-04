@@ -1,27 +1,68 @@
-import { NextResponse } from "next/server";
-import { removeApp, getApp, readApps, writeApps } from "@/lib/store";
-import { AppConfig } from "@/lib/types";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const app = getApp(id);
-  if (!app) return NextResponse.json({ error: "not found" }, { status: 404 });
-  return NextResponse.json(app);
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const authHeader = req.headers.get("authorization");
+    const res = await fetch(`${BACKEND_URL}/applications/${id}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authHeader ? { Authorization: authHeader } : {}),
+      },
+    });
+    const data = await res.json();
+    return NextResponse.json(data, { status: res.status });
+  } catch (error) {
+    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
+  }
 }
 
-export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const body = await req.json();
-  const apps = readApps();
-  const idx = apps.findIndex((a) => a.id === id);
-  if (idx === -1) return NextResponse.json({ error: "not found" }, { status: 404 });
-  apps[idx] = { ...apps[idx], ...body, id };
-  writeApps(apps);
-  return NextResponse.json(apps[idx]);
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const body = await req.json();
+    const authHeader = req.headers.get("authorization");
+    const res = await fetch(`${BACKEND_URL}/applications/${id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authHeader ? { Authorization: authHeader } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    return NextResponse.json(data, { status: res.status });
+  } catch (error) {
+    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
+  }
 }
 
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  removeApp(id);
-  return NextResponse.json({ ok: true });
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const authHeader = req.headers.get("authorization");
+    const res = await fetch(`${BACKEND_URL}/applications/${id}`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authHeader ? { Authorization: authHeader } : {}),
+      },
+    });
+    const data = await res.json();
+    return NextResponse.json(data, { status: res.status });
+  } catch (error) {
+    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
+  }
 }

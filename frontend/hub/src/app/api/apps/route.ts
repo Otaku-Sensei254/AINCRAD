@@ -1,27 +1,47 @@
-import { NextResponse } from "next/server";
-import { readApps, addApp } from "@/lib/store";
-import { AppConfig } from "@/lib/types";
-import { randomUUID } from "crypto";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
-  return NextResponse.json(readApps());
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+export async function GET(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get("authorization");
+    const orgId = req.nextUrl.searchParams.get("organizationId");
+    const url = new URL(`${BACKEND_URL}/applications`);
+    if (orgId) url.searchParams.set("organizationId", orgId);
+
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authHeader ? { Authorization: authHeader } : {}),
+      },
+    });
+    const data = await res.json();
+    return NextResponse.json(data, { status: res.status });
+  } catch (error) {
+    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
+  }
 }
 
-export async function POST(req: Request) {
-  const body = await req.json();
-  const app: AppConfig = {
-    id: randomUUID(),
-    name: body.name,
-    type: body.type ?? "other",
-    description: body.description,
-    url: body.url,
-    healthPath: body.healthPath ?? "/health",
-    port: body.port,
-    command: body.command,
-    logPath: body.logPath,
-    tags: body.tags ?? [],
-    createdAt: new Date().toISOString(),
-  };
-  addApp(app);
-  return NextResponse.json(app, { status: 201 });
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const authHeader = req.headers.get("authorization");
+    const orgId = req.nextUrl.searchParams.get("organizationId");
+    const url = new URL(`${BACKEND_URL}/applications`);
+    if (orgId) url.searchParams.set("organizationId", orgId);
+
+    const res = await fetch(url.toString(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(authHeader ? { Authorization: authHeader } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    return NextResponse.json(data, { status: res.status });
+  } catch (error) {
+    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
+  }
 }
