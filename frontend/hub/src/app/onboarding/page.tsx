@@ -296,9 +296,13 @@ function OnboardingContent() {
           }
         } else {
           // Fallback to internal hub API
+          const token = localStorage.getItem("token");
           await fetch("/api/apps", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify(appPayload),
           });
         }
